@@ -83,4 +83,58 @@ describe('SubGenerator quarkus of quarkus JHipster blueprint', () => {
             expect(result.getStateSnapshot()).toMatchSnapshot();
         });
     });
+
+    Object.entries({
+        postgresql: {
+            generated: ['@JdbcTypeCode(SqlTypes.LONGVARCHAR)\n    @Column(name = "body")'],
+            missing: ['@Lob', '@JdbcTypeCode(SqlTypes.VARCHAR)'],
+        },
+        mysql: {
+            generated: [
+                '@JdbcTypeCode(SqlTypes.VARCHAR)\n    @Column(name = "reference", length = 36)',
+                '@Lob\n    @Column(name = "body")',
+            ],
+            missing: ['SqlTypes.LONGVARCHAR'],
+        },
+        mariadb: {
+            generated: [
+                '@JdbcTypeCode(SqlTypes.VARCHAR)\n    @Column(name = "reference", length = 36)',
+                '@Lob\n    @Column(name = "body")',
+            ],
+            missing: ['SqlTypes.LONGVARCHAR'],
+        },
+    }).forEach(([prodDatabaseType, { generated, missing }]) => {
+        describe(`with TextBlob and UUID fields and ${prodDatabaseType}`, () => {
+            const entityFile = 'src/main/java/com/mycompany/myapp/domain/Document.java';
+
+            beforeAll(async function () {
+                await helpers
+                    .run(SUB_GENERATOR_NAMESPACE)
+                    .withJHipsterConfig({ devDatabaseType: prodDatabaseType, prodDatabaseType }, [
+                        {
+                            name: 'Document',
+                            fields: [
+                                { fieldName: 'body', fieldType: 'byte[]', fieldTypeBlobContent: 'text' },
+                                { fieldName: 'reference', fieldType: 'UUID' },
+                            ],
+                        },
+                    ])
+                    .withOptions({
+                        ignoreNeedlesError: true,
+                    })
+                    .withJHipsterGenerators()
+                    .withConfiguredBlueprint()
+                    .withBlueprintConfig();
+            });
+
+            it('should map the fields with the annotations of Hibernate 6 and later', () => {
+                result.assertFileContent(entityFile, 'import org.hibernate.annotations.JdbcTypeCode;');
+                result.assertFileContent(entityFile, 'import org.hibernate.type.SqlTypes;');
+                generated.forEach(content => result.assertFileContent(entityFile, content));
+                ['org.hibernate.annotations.Type;', '@Type(', ...missing].forEach(content =>
+                    result.assertNoFileContent(entityFile, content),
+                );
+            });
+        });
+    });
 });
