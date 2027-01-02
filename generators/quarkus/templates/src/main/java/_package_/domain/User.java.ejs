@@ -75,7 +75,7 @@ public class User <% if (databaseType === 'sql') { %>extends PanacheEntityBase <
 
 <%_ if (databaseType === 'sql') { _%>
     @Id
-    <%_ if (prodDatabaseType === 'mysql' || prodDatabaseType === 'mariadb') { _%>
+    <%_ if (prodDatabaseType === 'mysql') { _%>
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     <%_ }  else { _%>
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "sequenceGenerator")
