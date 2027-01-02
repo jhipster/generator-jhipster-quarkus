@@ -24,6 +24,37 @@ describe('SubGenerator quarkus of quarkus JHipster blueprint', () => {
         });
     });
 
+    Object.entries({
+        mysql: { generated: '@GeneratedValue(strategy = GenerationType.IDENTITY)', missing: '@SequenceGenerator' },
+        mariadb: { generated: '@SequenceGenerator(name = "sequenceGenerator")', missing: 'GenerationType.IDENTITY' },
+        postgresql: { generated: '@SequenceGenerator(name = "sequenceGenerator")', missing: 'GenerationType.IDENTITY' },
+    }).forEach(([prodDatabaseType, { generated, missing }]) => {
+        describe(`id generation with ${prodDatabaseType}`, () => {
+            const entityFiles = ['src/main/java/com/mycompany/myapp/domain/Foo.java', 'src/main/java/com/mycompany/myapp/domain/User.java'];
+
+            beforeAll(async function () {
+                await helpers
+                    .run(SUB_GENERATOR_NAMESPACE)
+                    .withJHipsterConfig({ devDatabaseType: prodDatabaseType, prodDatabaseType }, [
+                        { name: 'Foo', fields: [{ fieldName: 'name', fieldType: 'String' }] },
+                    ])
+                    .withOptions({
+                        ignoreNeedlesError: true,
+                    })
+                    .withJHipsterGenerators()
+                    .withConfiguredBlueprint()
+                    .withBlueprintConfig();
+            });
+
+            it('should generate the ids as the Liquibase changelog expects', () => {
+                entityFiles.forEach(file => {
+                    result.assertFileContent(file, generated);
+                    result.assertNoFileContent(file, missing);
+                });
+            });
+        });
+    });
+
     Object.entries(
         fromMatrix({ applicationType: ['gateway', 'microservice'], authenticationType: ['jwt', 'oauth2'], buildTool: ['maven', 'gradle'] }),
     ).forEach(([name, config]) => {
